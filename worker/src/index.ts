@@ -102,6 +102,9 @@ type Bindings = {
   GOOGLE_SA_CLIENT_EMAIL?: string;
   GOOGLE_SA_PRIVATE_KEY?: string;
   VENUS_API_KEY: string;
+  // Chave do bot de abertura de chamado (n8n). Separada da VENUS_API_KEY de
+  // proposito: revogar a do bot nao pode derrubar o Venus, e vice-versa.
+  BOT_CHAMADOS_API_KEY?: string;
   DEV_TOOLS_TOKEN: string;
   // Token das APIs em dash.pitzi.com.br (estoque, triagem, logística, avaliações).
   RENOVSMART_API_TOKEN?: string;

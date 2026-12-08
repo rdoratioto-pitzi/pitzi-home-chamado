@@ -56,9 +56,29 @@ const SECRET_AUTH_ROUTES = [
 ];
 
 /** Routes authenticated by X-API-Key header */
-const API_KEY_ROUTES: Array<{ method: string; path: string | RegExp }> = [
-  { method: "GET", path: "/api/external/chamados" },
+type ApiKeyRoute = {
+  method: string;
+  path: string | RegExp;
+  /** Qual segredo protege a rota. Chaves separadas por integrador: revogar uma
+   *  nao pode derrubar a outra (docs/agents/hermes/arquitetura.md). */
+  key: "VENUS_API_KEY" | "BOT_CHAMADOS_API_KEY";
+};
+
+const API_KEY_ROUTES: ApiKeyRoute[] = [
+  { method: "GET", path: "/api/external/chamados", key: "VENUS_API_KEY" },
+  // Bot de abertura de chamado (n8n): consulta opcoes, busca na base e abre.
+  // A identidade de quem pede vem no corpo/query como e-mail, nunca da chave:
+  // a chave diz "esta integracao pode falar", nao "sou fulano".
+  { method: "GET", path: "/api/external/opcoes", key: "BOT_CHAMADOS_API_KEY" },
+  { method: "GET", path: "/api/external/base-conhecimento", key: "BOT_CHAMADOS_API_KEY" },
+  { method: "POST", path: "/api/external/chamados", key: "BOT_CHAMADOS_API_KEY" },
 ];
+
+function findApiKeyRoute(method: string, path: string): ApiKeyRoute | undefined {
+  return API_KEY_ROUTES.find((r) =>
+    r.method === method && (typeof r.path === "string" ? path === r.path : r.path.test(path)),
+  );
+}
 
 function matchesRoute(
   method: string,
@@ -103,10 +123,11 @@ export const authMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
     return next();
   }
 
-  // API-key authenticated routes (Venus external access)
-  if (matchesRoute(method, path, API_KEY_ROUTES)) {
+  // Rotas autenticadas por X-API-Key (Venus e bot de chamados), cada uma com a sua chave
+  const apiKeyRoute = findApiKeyRoute(method, path);
+  if (apiKeyRoute) {
     const apiKey = c.req.header("X-API-Key");
-    const expectedKey = c.env.VENUS_API_KEY;
+    const expectedKey = c.env[apiKeyRoute.key];
     if (!expectedKey || apiKey !== expectedKey) {
       return c.json({ error: "API key invalida ou ausente" }, 401);
     }
